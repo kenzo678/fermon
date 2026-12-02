@@ -63,6 +63,8 @@ async def test_duplicate_message_is_stored_once() -> None:
         (TOPIC, payload(measurement="humidity"), "unknown measurement"),
         (TOPIC, payload(value=500.0), "value"),
         (TOPIC, payload(unit="kelvin"), "unit"),
+        (TOPIC, payload(recorded_at="1970-01-01T00:00:05Z"), "recorded_at"),
+        (TOPIC, payload(recorded_at="2999-01-01T00:00:00Z"), "recorded_at"),
         ("fermon/tanks/tank-1/other", payload(), "unexpected topic"),
     ],
 )

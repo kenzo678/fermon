@@ -65,7 +65,12 @@ from fermon.fermentation.domain.quality import (
     check_value,
     quality_template_specs,
 )
-from fermon.fermentation.domain.reading import Reading
+from fermon.fermentation.domain.reading import (
+    EARLIEST_RECORDED_AT,
+    MAX_CLOCK_SKEW,
+    Reading,
+    check_recorded_at,
+)
 from fermon.fermentation.domain.report import (
     DEFAULT_MAX_GAP,
     MAX_CHART_POINTS,
@@ -148,6 +153,9 @@ __all__ = [
     "SpecRange",
     "check_value",
     "Reading",
+    "EARLIEST_RECORDED_AT",
+    "MAX_CLOCK_SKEW",
+    "check_recorded_at",
     "Tank",
     "TankNotFoundError",
     "TooManyPointsError",

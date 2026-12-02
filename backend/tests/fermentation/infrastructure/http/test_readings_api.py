@@ -105,6 +105,8 @@ async def test_post_duplicate_returns_200_with_the_first_stored_reading(
         ({"value": 150.0}, "value"),
         ({"unit": "fahrenheit"}, "unit"),
         ({"tank_id": "   "}, "tank_id"),
+        ({"recorded_at": "1970-01-01T00:00:05Z"}, "recorded_at"),
+        ({"recorded_at": "2999-01-01T00:00:00Z"}, "recorded_at"),
     ],
 )
 async def test_post_domain_violation_returns_422_with_field(

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -153,3 +153,44 @@ async def test_the_hook_sees_the_reading_already_stored() -> None:
     await IngestReading(repo, InMemoryTankRepository(), after_created=hook).execute(make_command())
 
     assert stored_counts == [1]
+
+
+async def test_a_reading_from_the_future_is_rejected_and_nothing_is_stored() -> None:
+    repo, tanks = InMemoryReadingRepository(), InMemoryTankRepository()
+    use_case = IngestReading(repo, tanks, clock=lambda: NOW)
+
+    with pytest.raises(InvalidReadingError) as exc:
+        await use_case.execute(make_command(recorded_at=NOW + timedelta(hours=1)))
+
+    assert exc.value.field == "recorded_at"
+    assert repo.readings == []
+    assert await tanks.list() == []
+
+
+async def test_a_reading_from_an_unsynced_device_clock_is_rejected() -> None:
+    repo, tanks = InMemoryReadingRepository(), InMemoryTankRepository()
+    use_case = IngestReading(repo, tanks, clock=lambda: NOW)
+
+    with pytest.raises(InvalidReadingError) as exc:
+        await use_case.execute(make_command(recorded_at=datetime(1970, 1, 1, tzinfo=UTC)))
+
+    assert exc.value.field == "recorded_at"
+    assert repo.readings == []
+    assert await tanks.list() == []
+
+
+async def test_a_late_buffered_reading_is_accepted() -> None:
+    repo = InMemoryReadingRepository()
+    use_case = IngestReading(repo, InMemoryTankRepository(), clock=lambda: NOW)
+
+    result = await use_case.execute(make_command(recorded_at=NOW - timedelta(days=2)))
+
+    assert result.created is True
+
+
+async def test_the_default_clock_is_the_real_utc_time() -> None:
+    # No clock injected: a reading one day ahead of the real time must be rejected.
+    with pytest.raises(InvalidReadingError):
+        await IngestReading(InMemoryReadingRepository(), InMemoryTankRepository()).execute(
+            make_command(recorded_at=datetime.now(UTC) + timedelta(days=1))
+        )

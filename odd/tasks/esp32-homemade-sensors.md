@@ -39,6 +39,7 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
 | 1 | Juego de cables jumper macho-macho | Protoboard |
 | 1 | Juego de cables jumper macho-hembra | Pines del ESP32, Nano y OLED a la protoboard |
 | 1 | Conversor de nivel lógico 3.3 V ↔ 5 V bidireccional (4 canales) | Enlace serie Nano (5 V) ↔ ESP32 (3.3 V) |
+| 1 c/u | Capacitores de 1 µF y de 470 pF | Desacople de la alimentación y filtro de la salida del MPX5999D (según el datasheet) |
 | 1 | Cable USB con datos para el ESP32 (micro-USB o USB-C, según la placa) | Programar y alimentar |
 | 1 | Cable mini-USB con datos para el Nano | Programar y alimentar |
 | 1 | Fuente 5 V / 2 A (sirve un cargador de celular) | Funcionar sin la PC |

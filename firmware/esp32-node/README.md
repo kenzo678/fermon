@@ -32,10 +32,16 @@ El LED rojo se enciende si la hora no es válida, si el DS18B20 da una lectura i
 
 ## Preparar
 
-1. En el servidor, crear el usuario MQTT del dispositivo con el mismo nombre que `TANK_ID`
-   (README principal, «Broker MQTT») y abrir el puerto 1883 a la red local en el firewall.
+1. En el servidor (README principal, «Broker MQTT»):
+   - crear el usuario MQTT del dispositivo con el mismo nombre que `TANK_ID`;
+   - poner en `.env` `MQTT_BIND_ADDRESS=<IP local de la PC>` y recrear el broker
+     (`docker compose up -d --force-recreate mosquitto`): por defecto solo escucha en `127.0.0.1` y
+     el ESP32 no lo alcanza;
+   - reservar esa IP en el router (reserva DHCP), para que no cambie;
+   - si hay un firewall activo, permitir el puerto 1883 solo desde la red local.
 2. `cp include/secrets.example.h include/secrets.h` y completar WiFi (**2.4 GHz**, el ESP32 no usa
-   5 GHz), la IP local de la PC con Docker y la contraseña del dispositivo.
+   5 GHz), la IP local de la PC con Docker (la misma de `MQTT_BIND_ADDRESS`) y la contraseña del
+   dispositivo.
 3. Si hace falta, cambiar `TANK_ID` en `include/config.h`.
 
 ## Compilar, probar y flashear (todo en Docker)
@@ -92,5 +98,5 @@ Calibración en dos puntos:
 | --- | --- |
 | `no DS18B20 found`, T `--.-` | Falta el pull-up de 4.7 kΩ o el cable amarillo no está en GPIO4 |
 | `clock not set yet` | Sin WiFi o sin acceso a internet para NTP, y DS3231 ausente o sin pila |
-| `MQTT disconnected (reason ...)` repetido | IP del broker, firewall del puerto 1883, o usuario/contraseña (el usuario es `TANK_ID`) |
+| `MQTT disconnected (reason ...)` repetido | `MQTT_HOST` distinto de `MQTT_BIND_ADDRESS` (o la IP de la PC cambió), un firewall que bloquea el 1883, o usuario/contraseña (el usuario es `TANK_ID`) |
 | Publica pero no aparece en el dashboard | `docker compose logs -f ingestor`: el motivo del descarte está en el log |

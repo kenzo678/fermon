@@ -192,7 +192,20 @@ services:
       e2e-admin:
         condition: service_completed_successfully
 
+  # PlatformIO for firmware/ (nothing installed on the host). See firmware/esp32-node/README.md.
+  firmware:
+    profiles: ["firmware"]
+    build: ./firmware
+    environment:
+      # Build output and toolchains live in volumes, not in the source tree.
+      PLATFORMIO_CORE_DIR: /platformio/core
+      PLATFORMIO_WORKSPACE_DIR: /platformio/workspace
+    volumes:
+      - ./firmware:/firmware
+      - platformio:/platformio
+
 volumes:
+  platformio:
   timescale-data:
   api-venv:
   ingestor-venv:

@@ -86,7 +86,8 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
   separadas no hay conflicto.
 
 ## Fases
-- [ ] F1 — Banco con temperatura: ESP32 + DS18B20 + OLED. WiFi, NTP, MQTT QoS 1 (ojo: `PubSubClient`
+- [ ] F1 — Banco con temperatura (firmware escrito y compilado, 2026-12-01: `firmware/esp32-node/`;
+  falta probarlo con el hardware): ESP32 + DS18B20 + OLED. WiFi, NTP, MQTT QoS 1 (ojo: `PubSubClient`
   solo publica QoS 0; usar `esp-mqtt`/`AsyncMqttClient`), reconexión y buffer en RAM si se cae la red.
   Firmware con PlatformIO en `firmware/esp32-node/`, credenciales en un archivo ignorado por git.
   Validación: la lectura aparece en el dashboard como un tanque nuevo (p. ej. `tank-esp32`).
@@ -100,11 +101,23 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
 - [ ] F5 (opcional) — Densidad: hidrómetro flotante tipo iSpindel (ESP32 + acelerómetro) → densidad →
   ABV. Probablemente conviene agregar una medición `gravity` en el backend y calcular el ABV allí.
 
+## Firmware (2026-12-01)
+- `firmware/esp32-node/` (PlatformIO, Arduino, `espressif32@6.9.0`). Detalle de conexiones, uso y
+  calibración en su `README.md`.
+- Lógica sin Arduino en `lib/fermon_core` con 22 tests nativos (Unity, `pio test -e native`).
+  RED: el enlazado fallaba (`undefined reference to fermon::isClockValid` y el resto); GREEN: 22/22.
+- Compila sin advertencias propias con presión apagada y encendida (RAM 17 %, flash 64 %).
+- MQTT con `espMqttClient` (QoS 1 con PUBACK); la lectura sale de la cola solo al confirmarse.
+- No registra lecturas sin hora válida (misma regla que el servidor: posterior a 2025-01-01).
+- Usuario MQTT = `TANK_ID`, como pide la ACL del broker.
+- Protocolo Nano → ESP32: `ADC <cuentas>\n` a 9600 baudios. Falta el sketch del Nano (F2).
+- Se compila en Docker: servicio `firmware` (perfil `firmware`); el flasheo pasa el puerto USB con
+  `--device`. Esto resuelve el pendiente de abajo.
+
 ## Pendientes del entorno
 - El puerto 1883 ya está publicado en `docker-compose.yml`; el firewall del host puede bloquearlo para la
   red local (revisar al empezar F1).
-- Decidir si `firmware/` se compila en Docker (PlatformIO) para mantener la regla de "nada instalado en el
-  host"; el flasheo por USB sí requiere acceso al dispositivo desde el host.
+- ~~Decidir si `firmware/` se compila en Docker~~: sí, servicio `firmware` de Compose.
 
 ## Restricciones
 Las mismas del proyecto (ver `AGENTS.md`): ODD, Strict TDD donde aplique (lógica de firmware testeable

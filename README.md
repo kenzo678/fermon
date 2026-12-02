@@ -10,6 +10,7 @@ Estado actual y próximos pasos: [`odd/ESTADO.md`](odd/ESTADO.md).
 - `backend/`: API FastAPI con arquitectura hexagonal (`src/fermon/fermentation/{domain,application,infrastructure}`).
 - `simulator/`: simulador de dispositivos sensor (sensor + microcontrolador) que publica lecturas por MQTT.
 - `frontend/`: dashboard web (Vite + React + TypeScript + Tailwind), servido en desarrollo por Vite y en producción por nginx.
+- `firmware/esp32-node/`: firmware del nodo ESP32 con sensores caseros (ver su `README.md`).
 - `mosquitto/`: configuración del broker MQTT (solo para desarrollo).
 - `docker-compose.yml`: servicios `api`, `ingestor`, `frontend`, `timescaledb`, `mosquitto` y `simulator` (este último bajo el perfil `simulator`).
 - `.env.example`: variables de entorno; copiar a `.env` para personalizarlas.

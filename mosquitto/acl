@@ -1,0 +1,15 @@
+# Topic permissions. Anything not granted here is denied.
+
+# Ingestor: reads every tank's readings. It may also use the integration-test prefix.
+user fermon-ingestor
+topic read fermon/tanks/+/readings
+topic readwrite fermon-test/tanks/+/readings
+
+# Simulator: publishes readings for any tank. It may also use the integration-test prefix.
+user fermon-simulator
+topic write fermon/tanks/+/readings
+topic readwrite fermon-test/tanks/+/readings
+
+# Devices (users in mosquitto/devices.passwd): the username is the tank id, and a device can
+# only publish that tank's readings. Example: user "tank-esp32" -> fermon/tanks/tank-esp32/readings.
+pattern write fermon/tanks/%u/readings

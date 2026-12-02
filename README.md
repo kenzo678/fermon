@@ -11,7 +11,7 @@ Estado actual y próximos pasos: [`odd/ESTADO.md`](odd/ESTADO.md).
 - `simulator/`: simulador de dispositivos sensor (sensor + microcontrolador) que publica lecturas por MQTT.
 - `frontend/`: dashboard web (Vite + React + TypeScript + Tailwind), servido en desarrollo por Vite y en producción por nginx.
 - `firmware/esp32-node/`: firmware del nodo ESP32 con sensores caseros (ver su `README.md`).
-- `mosquitto/`: configuración del broker MQTT (solo para desarrollo).
+- `mosquitto/`: configuración del broker MQTT (con usuario y contraseña, ver «Broker MQTT»).
 - `docker-compose.yml`: servicios `api`, `ingestor`, `frontend`, `timescaledb`, `mosquitto` y `simulator` (este último bajo el perfil `simulator`).
 - `.env.example`: variables de entorno; copiar a `.env` para personalizarlas.
 
@@ -31,6 +31,47 @@ docker compose down                                   # detener
 
 Las pruebas de integración usan la base `fermon_test` (se crea sola); se puede cambiar con
 `TEST_DATABASE_URL`.
+
+## Broker MQTT
+
+El broker no acepta conexiones anónimas: cada cliente entra con usuario y contraseña, y una ACL
+limita qué tópicos puede usar.
+
+| Usuario | Contraseña | Puede |
+| --- | --- | --- |
+| `fermon-ingestor` | `MQTT_INGESTOR_PASSWORD` | Leer `fermon/tanks/+/readings` (también lo usan el servicio `api` y sus pruebas) |
+| `fermon-simulator` | `MQTT_SIMULATOR_PASSWORD` | Publicar en `fermon/tanks/+/readings` |
+| Un usuario por dispositivo (= id del tanque) | En `mosquitto/devices.passwd` | Publicar solo en `fermon/tanks/<su usuario>/readings` |
+
+Ambos usuarios de servicio pueden además leer y publicar bajo el prefijo `fermon-test`, el de las
+pruebas de integración.
+
+**Primera vez.** Las dos contraseñas son obligatorias: sin ellas `docker compose` se niega a
+arrancar con un mensaje que lo indica. Para generarlas y guardarlas en `.env` sin escribirlas a mano:
+
+```sh
+printf 'MQTT_INGESTOR_PASSWORD=%s\nMQTT_SIMULATOR_PASSWORD=%s\n' \
+  "$(openssl rand -hex 16)" "$(openssl rand -hex 16)" >> .env
+docker compose up -d --force-recreate mosquitto api ingestor
+```
+
+Al arrancar, `mosquitto/entrypoint.sh` arma el archivo de contraseñas (hasheadas con
+`mosquitto_passwd -U`, sin pasarlas por la línea de comandos) y le agrega `mosquitto/devices.passwd`.
+
+**Agregar un dispositivo** (p. ej. el ESP32 del tanque `tank-esp32`). El usuario debe ser el id del
+tanque al que publica. `mosquitto_passwd` pide la contraseña por teclado:
+
+```sh
+touch mosquitto/devices.passwd
+docker compose run --rm --no-deps --user "$(id -u):$(id -g)" -v "$PWD/mosquitto:/work" \
+  --entrypoint mosquitto_passwd mosquitto /work/devices.passwd tank-esp32
+docker compose restart mosquitto
+```
+
+Para quitarlo, lo mismo con `-D` en lugar de la contraseña (`mosquitto_passwd -D /work/devices.passwd
+tank-esp32`). `mosquitto/devices.passwd` está en `.gitignore`. El firmware guarda ese usuario y su
+contraseña en su archivo de credenciales, también ignorado por git. El tráfico todavía va sin cifrar
+(sin TLS), así que el broker solo debe quedar expuesto a la red local.
 
 ## Simulador de sensores
 
@@ -83,6 +124,13 @@ mensajes mientras el ingestor está caído. Cada mensaje se valida (tópico, JSO
 de dominio) y se guarda con `IngestReading`; los mensajes inválidos se descartan con una
 advertencia en el log y nunca detienen el proceso. Si el broker se cae, reconecta con espera
 creciente de 1 a 30 s.
+
+**Hora imposible.** Tanto por MQTT como por `POST /readings` se rechaza una lectura cuyo
+`recorded_at` esté más de 5 minutos adelante de la hora del servidor (reloj del dispositivo
+adelantado) o sea anterior al 2025-01-01 (reloj nunca configurado: un ESP32 sin NTP arranca en
+1970-01-01 y un RTC DS3231 sin pila en 2000-01-01). Por MQTT se descarta con advertencia; por HTTP
+responde 422 con `field: "recorded_at"`. Las lecturas atrasadas (en buffer durante un corte) se
+aceptan sin límite de antigüedad.
 
 Al arrancar, antes de suscribirse, el ingestor compara la revisión de Alembic de la base con el
 historial de migraciones del código y distingue tres estados:

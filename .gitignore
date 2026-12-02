@@ -25,3 +25,6 @@ test-results/
 # Session cookie saved by the e2e global setup
 frontend/e2e/.auth/
 *.tsbuildinfo
+
+# MQTT device credentials (hashed, but private)
+mosquitto/devices.passwd

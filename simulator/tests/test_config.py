@@ -86,3 +86,15 @@ def test_invalid_numeric_settings_fail_at_load(
     monkeypatch.setenv(var, value)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_reads_mqtt_credentials_and_keeps_the_password_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("SIM_MQTT_USERNAME", "fermon-simulator")
+    monkeypatch.setenv("SIM_MQTT_PASSWORD", "s3cret")
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert settings.mqtt_username == "fermon-simulator"
+    assert settings.mqtt_password is not None
+    assert settings.mqtt_password.get_secret_value() == "s3cret"
+    assert "s3cret" not in repr(settings)

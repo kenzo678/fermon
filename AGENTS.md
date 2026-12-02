@@ -29,7 +29,7 @@ Nothing has to be installed on the host except Docker (and `gh` for pull request
 | `frontend/` | React 19 + TypeScript + Vite, TanStack Query, react-router, ECharts, Tailwind. Organized by feature (`src/features/*`, `src/shared`), container/presentational components. |
 | `simulator/` | Separate Python project that publishes realistic sensor readings over MQTT. It is the reference for what a physical sensor must send. |
 | `firmware/` | ESP32 node firmware (PlatformIO, in `esp32-node/`). Hardware-free logic in `lib/fermon_core` with native Unity tests; built in Docker (`firmware` service). |
-| `mosquitto/` | MQTT broker config (anonymous, development only). |
+| `mosquitto/` | MQTT broker config: password login and per-topic ACL (`acl`, `entrypoint.sh`); device users in the git-ignored `devices.passwd`. |
 | `odd/` | Planning, in Spanish. `ESTADO.md` is the status; `tasks/*.md` holds one document per feature, with decisions, TDD evidence, review outcomes and known debt. |
 | `openspec/` | `config.yaml` (stack, rules) and `specs/*/spec.md`: the specification of the behavior that is already built (RFC 2119 + Given/When/Then). |
 | `.engram/` | Engram memory export (gentle-ai). Import it with `engram sync --import`. |
@@ -79,6 +79,9 @@ Integration tests use the `fermon_test` database, which is created automatically
   `{"sensor_id", "measurement", "value", "unit", "recorded_at"}`. The measurements and units are
   `temperature`/`celsius` (−20..100), `pressure`/`bar` (0..10) and `alcohol`/`percent_abv` (0..20).
   `recorded_at` is ISO 8601 with a timezone. A tank registers itself on its first reading.
+- **MQTT auth.** No anonymous clients. Service users `fermon-ingestor` / `fermon-simulator` take their
+  passwords from `MQTT_INGESTOR_PASSWORD` / `MQTT_SIMULATOR_PASSWORD` (required in `.env`). A device's
+  username is its tank id and it may only publish to its own tank's topic.
 - **HTTP ingestion.** `POST /readings` with an `X-Device-Key` header. Keys are listed in `DEVICE_API_KEYS`.
 - **Auth.**
   - Server-side sessions in an HttpOnly cookie (`fermon_session`, 8 h).

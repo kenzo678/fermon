@@ -6,6 +6,7 @@ from typing import Any
 
 import aiomqtt
 import pytest
+from pydantic import SecretStr
 from sqlalchemy.exc import DBAPIError, IntegrityError, InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
@@ -25,6 +26,8 @@ def make_settings() -> Settings:
         mqtt_client_id="test-ingestor",
         mqtt_topic_prefix="fermon",
         mqtt_clean_session=False,
+        mqtt_username=None,
+        mqtt_password=None,
     )
 
 
@@ -333,6 +336,31 @@ def test_default_client_factory_honors_clean_session(monkeypatch: pytest.MonkeyP
         make_settings().model_copy(update={"mqtt_clean_session": True})
     )
     assert captured["clean_session"] is True
+
+
+def test_default_client_factory_passes_the_broker_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(consumer.aiomqtt, "Client", lambda *a, **kw: captured.update(kw))
+    settings = make_settings().model_copy(
+        update={"mqtt_username": "fermon-ingestor", "mqtt_password": SecretStr("s3cret")}
+    )
+
+    consumer._default_client_factory(settings)  # noqa: SLF001
+
+    assert (captured["username"], captured["password"]) == ("fermon-ingestor", "s3cret")
+
+
+def test_default_client_factory_connects_anonymously_without_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(consumer.aiomqtt, "Client", lambda *a, **kw: captured.update(kw))
+
+    consumer._default_client_factory(make_settings())  # noqa: SLF001
+
+    assert (captured["username"], captured["password"]) == (None, None)
 
 
 # --- transient vs permanent failure classification -------------------------------------------

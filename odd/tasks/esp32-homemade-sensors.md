@@ -90,7 +90,7 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
   solo publica QoS 0; usar `esp-mqtt`/`AsyncMqttClient`), reconexión y buffer en RAM si se cae la red.
   Firmware con PlatformIO en `firmware/esp32-node/`, credenciales en un archivo ignorado por git.
   Validación: la lectura aparece en el dashboard como un tanque nuevo (p. ej. `tank-esp32`).
-- [ ] F2 — Presión: Nano + MPX5999D + OLED, enlace serie con el ESP32. Montaje con acople y manguera
+- [ ] F2 — Presión (firmware de ambas placas escrito y compilado; falta el hardware): Nano + MPX5999D + OLED, enlace serie con el ESP32. Montaje con acople y manguera
   en la parte superior del fermentador (solo gas). Calibración en dos puntos: cero al aire libre y un
   punto de 1–2 bar contra el manómetro de referencia.
 - [ ] F3 — Prueba de punta a punta: renombrar el tanque, lote con rango y perfil, calentar el sensor con
@@ -109,7 +109,12 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
 - MQTT con `espMqttClient` (QoS 1 con PUBACK); la lectura sale de la cola solo al confirmarse.
 - No registra lecturas sin hora válida (misma regla que el servidor: posterior a 2025-01-01).
 - Usuario MQTT = `TANK_ID`, como pide la ACL del broker.
-- Protocolo Nano → ESP32: `ADC <cuentas>\n` a 9600 baudios. Falta el sketch del Nano (F2).
+- Protocolo Nano → ESP32: `ADC <cuentas>\n` a 9600 baudios.
+- Sketch del Nano en `firmware/nano-pressure/` (2026-12-02): promedio de 64 lecturas por segundo, línea
+  por serie por software (D3), OLED en modo texto U8x8 (sin buffer: el Nano tiene 2 KB de RAM). Lógica
+  en `lib/nano_core` con 8 tests nativos; uno es de contrato y pasa las 10 231 líneas posibles por el
+  `parsePressureLine` del ESP32. RED: enlazado fallido (`undefined reference to nano::averageTenths`);
+  GREEN: 8/8 (un test tenía mal la suma esperada y se corrigió). Compila: RAM 39 %, flash 40 %.
 - Se compila en Docker: servicio `firmware` (perfil `firmware`); el flasheo pasa el puerto USB con
   `--device`. Esto resuelve el pendiente de abajo.
 

@@ -69,8 +69,9 @@ Si la subida no arranca, mantener presionado el botón BOOT de la placa al empez
 
 ## Presión (F2)
 
-Poner `PRESSURE_ENABLED` en 1 en `include/config.h` cuando el Nano esté conectado. El Nano manda por
-serie (9600 baudios) una línea por medición:
+Poner `PRESSURE_ENABLED` en 1 en `include/config.h` cuando el Nano esté conectado. El sketch del
+Nano está en `../nano-pressure/` (conexiones del sensor y puesta en marcha en su README). Manda por
+serie (9600 baudios) una línea por segundo:
 
 ```
 ADC <cuentas>\n        cuentas 0..1023 del ADC de 10 bits (puede ser un promedio con decimales)

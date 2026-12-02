@@ -28,7 +28,7 @@ Nothing has to be installed on the host except Docker (and `gh` for pull request
 | `backend/` | FastAPI API + MQTT ingestor (Python 3.12, uv). Hexagonal + screaming architecture: `src/fermon/{fermentation,identity}/{domain,application,infrastructure}`; the domain is pure. |
 | `frontend/` | React 19 + TypeScript + Vite, TanStack Query, react-router, ECharts, Tailwind. Organized by feature (`src/features/*`, `src/shared`), container/presentational components. |
 | `simulator/` | Separate Python project that publishes realistic sensor readings over MQTT. It is the reference for what a physical sensor must send. |
-| `firmware/` | ESP32 node firmware (PlatformIO, in `esp32-node/`). Hardware-free logic in `lib/fermon_core` with native Unity tests; built in Docker (`firmware` service). |
+| `firmware/` | PlatformIO projects: the ESP32 node (`esp32-node/`) and the Nano pressure board (`nano-pressure/`, run with `-w /firmware/nano-pressure`). Hardware-free logic in each `lib/` (`fermon_core`, `nano_core`) with native Unity tests; built in Docker (`firmware` service). |
 | `mosquitto/` | MQTT broker config (anonymous, development only). |
 | `odd/` | Planning, in Spanish. `ESTADO.md` is the status; `tasks/*.md` holds one document per feature, with decisions, TDD evidence, review outcomes and known debt. |
 | `openspec/` | `config.yaml` (stack, rules) and `specs/*/spec.md`: the specification of the behavior that is already built (RFC 2119 + Given/When/Then). |

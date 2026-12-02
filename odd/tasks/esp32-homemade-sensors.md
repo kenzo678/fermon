@@ -120,8 +120,9 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
   `--device`. Esto resuelve el pendiente de abajo.
 
 ## Pendientes del entorno
-- El puerto 1883 ya está publicado en `docker-compose.yml`; el firewall del host puede bloquearlo para la
-  red local (revisar al empezar F1).
+- Puerto 1883 (2026-12-02): el host no tiene firewall activo (ufw no instalado; firewalld y nftables
+  inactivos). El puerto se publica solo en `MQTT_BIND_ADDRESS` (por defecto `127.0.0.1`); en la PC de
+  desarrollo `.env` lo fija en la IP de la LAN, que conviene reservar en el router.
 - ~~Decidir si `firmware/` se compila en Docker~~: sí, servicio `firmware` de Compose.
 
 ## Restricciones

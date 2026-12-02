@@ -58,6 +58,14 @@ docker compose up -d --force-recreate mosquitto api ingestor
 Al arrancar, `mosquitto/entrypoint.sh` arma el archivo de contraseñas (hasheadas con
 `mosquitto_passwd -U`, sin pasarlas por la línea de comandos) y le agrega `mosquitto/devices.passwd`.
 
+**Dirección de escucha.** El puerto 1883 se publica solo en `MQTT_BIND_ADDRESS` (por defecto
+`127.0.0.1`: solo esta máquina). Para que los dispositivos de la red local se conecten, poner en `.env`
+la IP local de la PC, p. ej. `MQTT_BIND_ADDRESS=192.168.0.16`, y recrear el broker
+(`docker compose up -d --force-recreate mosquitto`). Así no queda expuesto en otras interfaces (VPN,
+otra red). Esa IP debe ser fija (reserva DHCP en el router): si cambia, el broker no arranca
+(`cannot assign requested address`) hasta actualizar `.env`. Los contenedores usan la red de Compose y
+no dependen de esto.
+
 **Agregar un dispositivo** (p. ej. el ESP32 del tanque `tank-esp32`). El usuario debe ser el id del
 tanque al que publica. `mosquitto_passwd` pide la contraseña por teclado:
 

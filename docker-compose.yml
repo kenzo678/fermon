@@ -24,7 +24,10 @@ services:
       MQTT_INGESTOR_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD in .env (README, MQTT broker)}
       MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD in .env (README, MQTT broker)}
     ports:
-      - "1883:1883"
+      # Only on this address: 127.0.0.1 by default (this machine only); set MQTT_BIND_ADDRESS in .env
+      # to the computer's LAN IP so devices on the local network can connect (README, MQTT broker).
+      # Containers use the compose network and are not affected.
+      - "${MQTT_BIND_ADDRESS:-127.0.0.1}:1883:1883"
     volumes:
       - ./mosquitto:/mosquitto/config:ro
 

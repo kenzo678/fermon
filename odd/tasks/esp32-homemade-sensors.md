@@ -67,7 +67,8 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
   ("preforma") que flote.
 
 ## Contrato que debe cumplir el dispositivo (ya existe, el backend no cambia)
-- Tópico MQTT `fermon/tanks/{tank_id}/readings`, QoS 1.
+- Tópico MQTT `fermon/tanks/{tank_id}/readings`, QoS 1, con usuario = `tank_id` y su contraseña
+  (README, «Broker MQTT»). El broker ya no acepta anónimos.
 - Payload JSON `{"sensor_id", "measurement", "value", "unit", "recorded_at"}`.
 - Unidades y rangos: `temperature`/`celsius` (−20..100), `pressure`/`bar` (0..10), `alcohol`/`percent_abv` (0..20).
 - `recorded_at` en ISO 8601 UTC con zona: el ESP32 debe sincronizar hora por NTP antes de publicar.
@@ -94,8 +95,8 @@ de NTP mientras no se reinicie), pero se incluye como respaldo porque está disp
   punto de 1–2 bar contra el manómetro de referencia.
 - [ ] F3 — Prueba de punta a punta: renombrar el tanque, lote con rango y perfil, calentar el sensor con
   agua tibia → alerta fuera de rango, desconectar → alerta de sensor callado, finalizar → reporte PDF.
-- [ ] F4 — Hacia la cervecería: usuario/contraseña MQTT por dispositivo con ACL por tópico (hoy el
-  broker es anónimo); luego TLS.
+- [ ] F4 — Hacia la cervecería: ~~usuario/contraseña MQTT por dispositivo con ACL por tópico~~ (hecho
+  antes de F1, ver `mqtt-authentication.md`: el usuario del dispositivo es el id del tanque); falta TLS.
 - [ ] F5 (opcional) — Densidad: hidrómetro flotante tipo iSpindel (ESP32 + acelerómetro) → densidad →
   ABV. Probablemente conviene agregar una medición `gravity` en el backend y calcular el ABV allí.
 

@@ -179,3 +179,26 @@ def test_report_gap_cap_defaults_to_ten_minutes_and_must_be_positive() -> None:
     assert Settings().report_max_gap_seconds == 600
     with pytest.raises(ValidationError):
         Settings(report_max_gap_seconds=0)
+
+
+def test_mqtt_credentials_are_read_from_env_and_kept_secret(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MQTT_USERNAME", "fermon-ingestor")
+    monkeypatch.setenv("MQTT_PASSWORD", "s3cret")
+
+    settings = Settings()
+
+    assert settings.mqtt_username == "fermon-ingestor"
+    assert settings.mqtt_password is not None
+    assert settings.mqtt_password.get_secret_value() == "s3cret"
+    assert "s3cret" not in repr(settings)
+
+
+def test_mqtt_credentials_default_to_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("MQTT_USERNAME", raising=False)
+    monkeypatch.delenv("MQTT_PASSWORD", raising=False)
+
+    settings = Settings()
+
+    assert (settings.mqtt_username, settings.mqtt_password) == (None, None)

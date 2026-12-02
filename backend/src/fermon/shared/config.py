@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from typing import Annotated, Self
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode
 
 _FORBIDDEN_PREFIX_CHARS = ("+", "#", "/")
@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     mqtt_client_id: str = "fermon-ingestor"
     mqtt_topic_prefix: str = "fermon"
     mqtt_clean_session: bool = False
+    # Broker credentials (MQTT_USERNAME / MQTT_PASSWORD). None connects anonymously, which the
+    # Compose broker refuses: see mosquitto/ and the README.
+    mqtt_username: str | None = None
+    mqtt_password: SecretStr | None = None
     # Alert rules (seconds, > 0); see the README. Small values let e2e/smoke runs see alerts fast.
     alert_out_of_range_seconds: int = Field(default=300, gt=0)
     alert_resolve_seconds: int = Field(default=120, gt=0)

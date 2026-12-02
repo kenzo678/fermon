@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from fermon_simulator.faults import FaultConfig
@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
+    # Broker credentials (SIM_MQTT_USERNAME / SIM_MQTT_PASSWORD); None connects anonymously.
+    mqtt_username: str | None = None
+    mqtt_password: SecretStr | None = None
     # Must match the backend's MQTT_TOPIC_PREFIX for the ingestor to receive the readings.
     topic_prefix: str = DEFAULT_TOPIC_PREFIX
     tick_interval_seconds: float = Field(default=1.0, gt=0)

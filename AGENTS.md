@@ -29,6 +29,7 @@ Nothing has to be installed on the host except Docker (and `gh` for pull request
 | `frontend/` | React 19 + TypeScript + Vite, TanStack Query, react-router, ECharts, Tailwind. Organized by feature (`src/features/*`, `src/shared`), container/presentational components. |
 | `simulator/` | Separate Python project that publishes realistic sensor readings over MQTT. It is the reference for what a physical sensor must send. |
 | `firmware/` | PlatformIO projects: the ESP32 node (`esp32-node/`) and the Nano pressure board (`nano-pressure/`, run with `-w /firmware/nano-pressure`). Hardware-free logic in each `lib/` (`fermon_core`, `nano_core`) with native Unity tests; built in Docker (`firmware` service). |
+| `caddy/` | Production reverse proxy (`Caddyfile`): HTTPS, `/api/*` to the API, the rest to the frontend. Used only by `docker-compose.prod.yml`. |
 | `mosquitto/` | MQTT broker config: password login and per-topic ACL (`acl`, `entrypoint.sh`); device users in the git-ignored `devices.passwd`. |
 | `odd/` | Planning, in Spanish. `ESTADO.md` is the status; `tasks/*.md` holds one document per feature, with decisions, TDD evidence, review outcomes and known debt. |
 | `openspec/` | `config.yaml` (stack, rules) and `specs/*/spec.md`: the specification of the behavior that is already built (RFC 2119 + Given/When/Then). |
@@ -48,6 +49,7 @@ docker compose run --rm --no-deps frontend npm run lint    # also: typecheck, bu
 docker compose --profile firmware run --rm firmware        # firmware native tests (pio run -e esp32: build)
 docker compose run --rm e2e                                # Playwright e2e (see README "Pruebas e2e" for setup)
 docker compose --profile simulator --profile e2e down      # stop everything
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build  # production (README "Producción")
 ```
 
 Integration tests use the `fermon_test` database, which is created automatically.

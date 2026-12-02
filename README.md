@@ -81,6 +81,74 @@ tank-esp32`). `mosquitto/devices.passwd` está en `.gitignore`. El firmware guar
 contraseña en su archivo de credenciales, también ignorado por git. El tráfico todavía va sin cifrar
 (sin TLS), así que el broker solo debe quedar expuesto a la red local.
 
+## Producción
+
+`docker-compose.prod.yml` levanta el sistema para uso real, aparte del stack de desarrollo (proyecto
+`fermon-prod`, con sus propios volúmenes) y con su propio archivo de entorno, `.env.prod` (ignorado
+por git, como todo `.env.*` salvo `.env.example`).
+
+- Imágenes `prod`: la API y el ingestor sin `--reload` y con un usuario sin privilegios; el frontend
+  compilado y servido por nginx.
+- Solo **Caddy** publica puertos (80 y 443): HTTPS, redirección de HTTP a HTTPS, `/api/*` hacia la
+  API (incluidos los WebSocket) y el resto hacia el frontend. La base de datos, la API y el frontend
+  no se publican.
+- `/api/docs`, `/api/redoc` y `/api/openapi.json` responden 404 desde afuera.
+- Cookie de sesión `Secure`; `CORS_ORIGINS` = `https://<FERMON_DOMAIN>`. La API toma la IP real del
+  cliente de `X-Forwarded-For` (lo reemplaza Caddy), así el límite de intentos de login es por cliente.
+- El broker MQTT, igual que en desarrollo (usuario, contraseña y ACL), publicado solo en
+  `MQTT_BIND_ADDRESS`.
+- `restart: unless-stopped` y logs rotados (5 archivos de 10 MB por servicio).
+
+### Variables de `.env.prod`
+
+| Variable | Obligatoria | Uso |
+| --- | --- | --- |
+| `FERMON_DOMAIN` | sí | Nombre (o IP) con que se abre el panel, p. ej. `fermon.example.com` |
+| `FERMON_TLS` | no (`internal`) | `internal`: certificado de la CA propia de Caddy (red local). Un email: certificado público de Let's Encrypt (requiere un nombre DNS público y los puertos 80/443 abiertos desde internet) |
+| `POSTGRES_PASSWORD` | sí | Contraseña de la base. Solo letras y dígitos (va dentro de una URL). Se fija al crear el volumen: cambiarla después no cambia la de la base |
+| `MQTT_INGESTOR_PASSWORD`, `MQTT_SIMULATOR_PASSWORD` | sí | Usuarios de servicio del broker (el simulador no corre en producción, pero el broker exige ambos) |
+| `MQTT_BIND_ADDRESS` | no (`127.0.0.1`) | Dirección donde escucha el broker: la IP de la LAN, o la de una VPN si las placas llegan por ahí. Sin TLS en MQTT, nunca una IP pública |
+| `DEVICE_API_KEYS` | no | Claves para `POST /readings` (ingesta HTTP); vacía la desactiva |
+| `SESSION_TTL_SECONDS`, `ALERT_*` | no | Como en desarrollo |
+
+### Puesta en marcha
+
+En el servidor (Linux con Docker; los puertos 80 y 443 libres):
+
+```sh
+git clone https://github.com/kenzo678/fermon && cd fermon
+umask 077
+{ echo FERMON_DOMAIN=fermon.example.com; echo FERMON_TLS=internal; echo MQTT_BIND_ADDRESS=192.168.0.20
+  for v in POSTGRES_PASSWORD MQTT_INGESTOR_PASSWORD MQTT_SIMULATOR_PASSWORD; do
+    echo "$v=$(openssl rand -hex 16)"; done; } > .env.prod     # ajustar dominio, TLS e IP
+alias fprod='docker compose -f docker-compose.prod.yml --env-file .env.prod'
+fprod up -d --build
+fprod run --rm api alembic upgrade head
+read -rs FERMON_ADMIN_PASSWORD; export FERMON_ADMIN_PASSWORD
+fprod run --rm -e FERMON_ADMIN_PASSWORD api python -m fermon.identity.create_admin --email admin@example.com --name "Admin"
+```
+
+El ingestor espera solo hasta que la migración esté aplicada. Los usuarios MQTT de las placas se
+agregan igual que en desarrollo (sección «Broker MQTT») y se aplican con `fprod restart mosquitto`.
+
+Con `FERMON_TLS=internal`, los navegadores avisan que el certificado no es de confianza hasta
+instalar la raíz de Caddy en cada equipo cliente:
+`fprod exec caddy cat /data/caddy/pki/authorities/local/root.crt > fermon-root.crt`. El nombre de
+`FERMON_DOMAIN` debe resolver a la IP del servidor (DNS del router o `/etc/hosts` en cada cliente).
+
+### Actualizar y respaldar
+
+```sh
+git pull && fprod up -d --build && fprod run --rm api alembic upgrade head      # actualizar
+fprod exec -T timescaledb pg_dump -U fermon -Fc fermon > fermon-$(date +%F).dump  # respaldo
+```
+
+Copiar los respaldos fuera del servidor. El stack de desarrollo y el de producción pueden convivir en
+una máquina mientras no compartan puertos (80/443, y 1883 en la misma dirección).
+
+**Pendiente** (`odd/tasks/production-compose.md`): retención y compresión de datos en TimescaleDB,
+respaldos programados, TLS en MQTT y la deuda de seguridad de `odd/ESTADO.md`.
+
 ## Simulador de sensores
 
 `simulator/` es un proyecto Python aparte que emula lo que publica un dispositivo (sensor +

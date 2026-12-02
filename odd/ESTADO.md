@@ -44,8 +44,9 @@ La parte de software del MVP está **completa y demostrable de punta a punta des
 
 **Debilidades y riesgos**
 - Solo se probó con sensores simulados: falta validar con hardware real (tiempos, ruido, cortes de WiFi).
-- No hay configuración de producción: el compose usa targets `dev` y `--reload`; sin HTTPS, sin retención
-  ni compresión de datos en TimescaleDB, sin backups.
+- Producción (`docker-compose.prod.yml`, 2026-12-02): imágenes `prod`, HTTPS con Caddy, solo 80/443
+  publicados. Falta retención y compresión de datos en TimescaleDB y respaldos programados (hay un
+  comando manual).
 - Broker MQTT con usuario/contraseña y ACL por tópico, pero sin TLS: solo apto para la red local.
 - El alcohol se simula: no existe un sensor casero de % ABV; en la práctica se mide densidad (ver plan
   de hardware).
@@ -65,8 +66,8 @@ Detalle completo en cada doc de `odd/tasks/`. Lo principal:
 ## Próximo paso
 1. **Hardware casero** (planificado, sin iniciar): `odd/tasks/esp32-homemade-sensors.md`. Primero hay
    que comprar los sensores en EC Robotics (2× DS18B20 sumergible, MPX5999D y RTC DS3231); la lista completa está en el doc.
-2. **Publicación**: compose de producción, HTTPS, TLS en MQTT, retención de datos y la deuda de
-   seguridad de arriba.
+2. **Publicación**: el compose de producción con HTTPS ya existe (`odd/tasks/production-compose.md`).
+   Falta TLS en MQTT, retención de datos, respaldos programados y la deuda de seguridad de arriba.
 
 ## Cómo retomar
 Ver `AGENTS.md` (también lo carga `CLAUDE.md`): pasos para levantar el entorno, convenciones y, si hay

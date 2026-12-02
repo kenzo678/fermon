@@ -1,0 +1,37 @@
+# Production reverse proxy (docker-compose.prod.yml). The only service with published ports.
+{
+	# Nothing reconfigures Caddy at runtime.
+	admin off
+}
+
+{$FERMON_DOMAIN} {
+	# "internal" (Caddy's own CA) or an email address (Let's Encrypt); see docker-compose.prod.yml.
+	tls {$FERMON_TLS}
+	encode zstd gzip
+
+	# handle blocks are mutually exclusive: the first that matches runs (Caddy orders bare directives
+	# such as respond after handle_path, so the 404 must be a handle block of its own).
+
+	# The interactive API docs stay private (security debt in odd/ESTADO.md).
+	@apidocs path /api/docs /api/docs/* /api/redoc /api/redoc/* /api/openapi.json
+	handle @apidocs {
+		respond 404
+	}
+
+	# The frontend is built with VITE_API_URL=/api: strip the prefix, as the e2e proxy does.
+	# WebSockets (/api/ws/...) pass through the same rule.
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

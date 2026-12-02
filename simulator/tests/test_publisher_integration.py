@@ -28,7 +28,10 @@ async def test_publishes_contract_messages_to_broker(monkeypatch: pytest.MonkeyP
     stop = asyncio.Event()
     received: list[tuple[str, dict[str, object]]] = []
 
-    async with aiomqtt.Client(HOST) as subscriber:
+    password = settings.mqtt_password.get_secret_value() if settings.mqtt_password else None
+    async with aiomqtt.Client(
+        HOST, username=settings.mqtt_username, password=password
+    ) as subscriber:
         await subscriber.subscribe(TOPIC, qos=1)
         task = asyncio.create_task(run_publisher(settings, stop))
         try:

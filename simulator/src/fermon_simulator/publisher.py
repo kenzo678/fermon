@@ -27,11 +27,20 @@ async def _sleep_or_stop(stop: asyncio.Event, seconds: float) -> None:
         pass
 
 
+def _default_client_factory(settings: Settings) -> Any:
+    return aiomqtt.Client(
+        settings.mqtt_host,
+        settings.mqtt_port,
+        username=settings.mqtt_username,
+        password=(settings.mqtt_password.get_secret_value() if settings.mqtt_password else None),
+    )
+
+
 async def run_publisher(
     settings: Settings,
     stop: asyncio.Event,
     clock: Clock | None = None,
-    client_factory: Callable[[str, int], Any] = aiomqtt.Client,
+    client_factory: Callable[[Settings], Any] = _default_client_factory,
     wait: Callable[[asyncio.Event, float], Awaitable[None]] = _sleep_or_stop,
 ) -> None:
     sim_clock = SimulationClock(settings.acceleration, clock or SystemClock())
@@ -40,7 +49,7 @@ async def run_publisher(
     backoff = INITIAL_BACKOFF_SECONDS
     while not stop.is_set():
         try:
-            async with client_factory(settings.mqtt_host, settings.mqtt_port) as client:
+            async with client_factory(settings) as client:
                 logger.info("connected to %s:%s", settings.mqtt_host, settings.mqtt_port)
                 backoff = INITIAL_BACKOFF_SECONDS
                 while not stop.is_set():

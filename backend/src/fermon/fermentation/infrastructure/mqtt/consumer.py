@@ -107,6 +107,8 @@ def _default_client_factory(settings: Settings) -> Any:
         settings.mqtt_port,
         identifier=settings.mqtt_client_id,
         clean_session=settings.mqtt_clean_session,
+        username=settings.mqtt_username,
+        password=(settings.mqtt_password.get_secret_value() if settings.mqtt_password else None),
     )
 
 

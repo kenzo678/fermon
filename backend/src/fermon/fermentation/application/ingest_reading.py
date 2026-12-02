@@ -1,10 +1,16 @@
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
+from fermon.fermentation.application.batches import Clock
 from fermon.fermentation.application.ports import ReadingRepository, TankRepository
-from fermon.fermentation.domain import InvalidReadingError, MeasurementType, Reading
+from fermon.fermentation.domain import (
+    InvalidReadingError,
+    MeasurementType,
+    Reading,
+    check_recorded_at,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,10 +42,12 @@ class IngestReading:
         repository: ReadingRepository,
         tanks: TankRepository,
         after_created: AfterCreated | None = None,
+        clock: Clock = lambda: datetime.now(UTC),
     ) -> None:
         self._repository = repository
         self._tanks = tanks
         self._after_created = after_created
+        self._clock = clock
 
     async def execute(self, command: IngestReadingCommand) -> IngestResult:
         try:
@@ -57,6 +65,7 @@ class IngestReading:
             unit=command.unit,
             recorded_at=command.recorded_at,
         )
+        check_recorded_at(reading.recorded_at, now=self._clock())
         # Register first: a stored reading then never lacks its tank. Idempotent, and only
         # reached for a valid reading, so a rejected message never creates a tank.
         await self._tanks.ensure(reading.tank_id, reading.recorded_at)

@@ -17,10 +17,16 @@ services:
 
   mosquitto:
     image: eclipse-mosquitto:2
+    # Builds the password/ACL files from these passwords and mosquitto/devices.passwd (README).
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    command: ["mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
+    environment:
+      MQTT_INGESTOR_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD in .env (README, MQTT broker)}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD in .env (README, MQTT broker)}
     ports:
       - "1883:1883"
     volumes:
-      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto:/mosquitto/config:ro
 
   api:
     build:
@@ -31,6 +37,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://fermon:fermon@timescaledb:5432/fermon}
       MQTT_HOST: ${MQTT_HOST:-mosquitto}
       MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: fermon-ingestor
+      MQTT_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD in .env (README, MQTT broker)}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://frontend-e2e:5173}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
@@ -61,6 +69,8 @@ services:
       DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://fermon:fermon@timescaledb:5432/fermon}
       MQTT_HOST: ${MQTT_HOST:-mosquitto}
       MQTT_PORT: ${MQTT_PORT:-1883}
+      MQTT_USERNAME: fermon-ingestor
+      MQTT_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD in .env (README, MQTT broker)}
       # Alert thresholds (seconds). The defaults are the production ones; the e2e run overrides them.
       ALERT_OUT_OF_RANGE_SECONDS: ${ALERT_OUT_OF_RANGE_SECONDS:-300}
       ALERT_RESOLVE_SECONDS: ${ALERT_RESOLVE_SECONDS:-120}
@@ -84,6 +94,8 @@ services:
     environment:
       SIM_MQTT_HOST: ${SIM_MQTT_HOST:-mosquitto}
       SIM_MQTT_PORT: ${SIM_MQTT_PORT:-1883}
+      SIM_MQTT_USERNAME: fermon-simulator
+      SIM_MQTT_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD in .env (README, MQTT broker)}
       SIM_TOPIC_PREFIX: ${SIM_TOPIC_PREFIX:-fermon}
       SIM_TANKS: ${SIM_TANKS:-tank-1:ale,tank-2:lager}
       SIM_TICK_INTERVAL_SECONDS: ${SIM_TICK_INTERVAL_SECONDS:-1}

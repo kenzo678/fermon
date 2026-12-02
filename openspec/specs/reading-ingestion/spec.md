@@ -62,12 +62,25 @@ A reading MUST satisfy the domain rules regardless of the entry point:
   measurement: temperature -20..100, pressure 0..10, alcohol 0..20.
 - `unit` MUST equal the single canonical unit of the measurement: `celsius`, `bar`, `percent_abv`.
 - `recorded_at` MUST be timezone-aware.
+- `recorded_at` MUST NOT be more than 5 minutes ahead of the server clock, and MUST NOT be before
+  2025-01-01T00:00:00Z (a device clock that was never set). Late readings after that date are accepted.
 
 #### Scenario: Value outside physical limits is rejected
 - GIVEN a reading with `measurement` `temperature`
 - WHEN `value` is `150`
 - THEN the reading is rejected with a domain error on field `value`
 - AND no tank is registered and nothing is stored
+
+#### Scenario: Impossible timestamp is rejected
+- GIVEN a server clock at `2026-12-01T12:00:00Z`
+- WHEN a reading has `recorded_at` `1970-01-01T00:00:05Z` or `2026-12-01T12:06:00Z`
+- THEN the reading is rejected with a domain error on field `recorded_at`
+- AND no tank is registered and nothing is stored
+
+#### Scenario: Late buffered reading is accepted
+- GIVEN a server clock at `2026-12-01T12:00:00Z`
+- WHEN a reading has `recorded_at` `2026-11-29T12:00:00Z`
+- THEN the reading is accepted
 
 #### Scenario: Limit values are accepted
 - GIVEN a `pressure` reading

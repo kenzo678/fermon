@@ -23,13 +23,19 @@ BODY = {
     "recorded_at": "2026-01-01T10:00:00Z",
 }
 RANGE = {"start": "2026-01-01T00:00:00Z", "end": "2026-01-02T00:00:00Z"}
+# Short enough that two readings spanning it stay within the allowed clock skew (no future times).
+OUT_OF_RANGE_SECONDS = 60
 
 
 @pytest_asyncio.fixture
 async def client(engine: AsyncEngine, migrated_database_url: str) -> AsyncIterator[AsyncClient]:
     """Real app (real lifespan, real repository) wired to the test database only."""
     app: FastAPI = create_app(
-        Settings(database_url=migrated_database_url, device_api_keys=[DEVICE_KEY])
+        Settings(
+            database_url=migrated_database_url,
+            device_api_keys=[DEVICE_KEY],
+            alert_out_of_range_seconds=OUT_OF_RANGE_SECONDS,
+        )
     )
     sign_in_fake_sessions(app)
     async with app.router.lifespan_context(app):
@@ -158,7 +164,8 @@ async def test_post_readings_evaluates_alerts_for_the_active_batch(
     await client.post(f"/batches/{batch['id']}/start")
     started = datetime.now(UTC)
 
-    for offset in (timedelta(seconds=1), timedelta(minutes=6)):  # lager max is 12 degrees
+    # lager max is 12 degrees; the readings span more than the out-of-range threshold
+    for offset in (timedelta(seconds=1), timedelta(seconds=OUT_OF_RANGE_SECONDS + 30)):
         body = {**BODY, "value": 25.0, "recorded_at": (started + offset).isoformat()}
         assert (await client.post("/readings", json=body)).status_code == 201
 
@@ -188,7 +195,7 @@ async def test_finishing_a_batch_resolves_its_unresolved_alerts(
     ).json()
     await client.post(f"/batches/{batch['id']}/start")
     started = datetime.now(UTC)
-    for offset in (timedelta(seconds=1), timedelta(minutes=6)):
+    for offset in (timedelta(seconds=1), timedelta(seconds=OUT_OF_RANGE_SECONDS + 30)):
         body = {**BODY, "value": 25.0, "recorded_at": (started + offset).isoformat()}
         await client.post("/readings", json=body)
     query = text("SELECT status, details->>'resolution' AS resolution FROM alerts")

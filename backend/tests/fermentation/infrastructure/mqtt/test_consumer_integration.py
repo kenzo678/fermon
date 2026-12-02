@@ -53,7 +53,13 @@ async def running_consumer(engine: AsyncEngine) -> AsyncIterator[Settings]:
 
 
 async def publish(settings: Settings, payloads: list[bytes], topic: str = TOPIC) -> None:
-    async with aiomqtt.Client(settings.mqtt_host, settings.mqtt_port) as client:
+    password = settings.mqtt_password.get_secret_value() if settings.mqtt_password else None
+    async with aiomqtt.Client(
+        settings.mqtt_host,
+        settings.mqtt_port,
+        username=settings.mqtt_username,
+        password=password,
+    ) as client:
         for body in payloads:
             await client.publish(topic, body, qos=1)
 

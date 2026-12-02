@@ -1,0 +1,139 @@
+# Production stack (README, «Producción»). It runs apart from the development stack (project
+# fermon-prod, its own volumes) and reads its own env file, never committed:
+#
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# Only Caddy publishes ports (80 and 443, HTTPS). The database, API and frontend are reachable only
+# inside this project's network; the MQTT broker only on MQTT_BIND_ADDRESS.
+name: fermon-prod
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-backend-env: &backend-env
+  # Use a password of letters and digits (openssl rand -hex 16): it is placed inside this URL.
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-fermon}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@timescaledb:5432/${POSTGRES_DB:-fermon}
+  MQTT_HOST: mosquitto
+  MQTT_PORT: "1883"
+  MQTT_USERNAME: fermon-ingestor
+  MQTT_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD}
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fermon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-fermon}
+    volumes:
+      - timescale-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fermon} -d ${POSTGRES_DB:-fermon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
+    command: ["mosquitto", "-c", "/mosquitto/config/mosquitto.conf"]
+    environment:
+      MQTT_INGESTOR_PASSWORD: ${MQTT_INGESTOR_PASSWORD:?set MQTT_INGESTOR_PASSWORD}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?set MQTT_SIMULATOR_PASSWORD}
+    ports:
+      # The boards connect here. Without TLS, keep it on the local network or a VPN address.
+      - "${MQTT_BIND_ADDRESS:-127.0.0.1}:1883:1883"
+    volumes:
+      - ./mosquitto:/mosquitto/config:ro
+    logging: *logging
+
+  api:
+    build:
+      context: ./backend
+      target: prod
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      CORS_ORIGINS: https://${FERMON_DOMAIN:?set FERMON_DOMAIN}
+      SESSION_COOKIE_SECURE: "true"
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-28800}
+      DEVICE_API_KEYS: ${DEVICE_API_KEYS:-}
+      # Take the client address from Caddy's X-Forwarded-For (the login limiter is per IP). Safe
+      # because the API is not published: only containers of this project can reach it, and Caddy
+      # replaces any X-Forwarded-For a client sends.
+      FORWARDED_ALLOW_IPS: "*"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    logging: *logging
+
+  ingestor:
+    build:
+      context: ./backend
+      target: prod
+    restart: unless-stopped
+    command: ["python", "-m", "fermon.ingestor"]
+    environment:
+      <<: *backend-env
+      ALERT_OUT_OF_RANGE_SECONDS: ${ALERT_OUT_OF_RANGE_SECONDS:-300}
+      ALERT_RESOLVE_SECONDS: ${ALERT_RESOLVE_SECONDS:-120}
+      ALERT_SILENT_SECONDS: ${ALERT_SILENT_SECONDS:-600}
+      ALERT_SILENT_CHECK_INTERVAL_SECONDS: ${ALERT_SILENT_CHECK_INTERVAL_SECONDS:-60}
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    logging: *logging
+
+  frontend:
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        # Same origin as the page: Caddy forwards /api to the API.
+        VITE_API_URL: /api
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      FERMON_DOMAIN: ${FERMON_DOMAIN:?set FERMON_DOMAIN}
+      # "internal": certificate from Caddy's own CA (local network; install its root on the clients).
+      # An email address: a public certificate from Let's Encrypt (needs a public DNS name and ports
+      # 80/443 reachable from the internet).
+      FERMON_TLS: ${FERMON_TLS:-internal}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    logging: *logging
+
+volumes:
+  timescale-data:
+  caddy-data:
+  caddy-config:

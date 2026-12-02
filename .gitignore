@@ -2,6 +2,9 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
+# Any other env file (.env.prod, ...) holds secrets too; the example is committed.
+.env.*
+!.env.example
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

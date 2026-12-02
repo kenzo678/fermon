@@ -83,6 +83,13 @@ de dominio) y se guarda con `IngestReading`; los mensajes inválidos se descarta
 advertencia en el log y nunca detienen el proceso. Si el broker se cae, reconecta con espera
 creciente de 1 a 30 s.
 
+**Hora imposible.** Tanto por MQTT como por `POST /readings` se rechaza una lectura cuyo
+`recorded_at` esté más de 5 minutos adelante de la hora del servidor (reloj del dispositivo
+adelantado) o sea anterior al 2025-01-01 (reloj nunca configurado: un ESP32 sin NTP arranca en
+1970-01-01 y un RTC DS3231 sin pila en 2000-01-01). Por MQTT se descarta con advertencia; por HTTP
+responde 422 con `field: "recorded_at"`. Las lecturas atrasadas (en buffer durante un corte) se
+aceptan sin límite de antigüedad.
+
 Al arrancar, antes de suscribirse, el ingestor compara la revisión de Alembic de la base con el
 historial de migraciones del código y distingue tres estados:
 
